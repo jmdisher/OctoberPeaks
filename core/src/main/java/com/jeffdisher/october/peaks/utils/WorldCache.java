@@ -6,6 +6,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 
+import com.jeffdisher.october.client.StatelessBlockFetcher;
 import com.jeffdisher.october.data.BlockProxy;
 import com.jeffdisher.october.data.IReadOnlyCuboidData;
 import com.jeffdisher.october.types.BlockAddress;
@@ -20,7 +21,6 @@ import com.jeffdisher.october.types.PartialPassive;
 import com.jeffdisher.october.types.PassiveType;
 import com.jeffdisher.october.types.TickProcessingContext;
 import com.jeffdisher.october.utils.Assert;
-import com.jeffdisher.october.utils.CommonBlockFetcher;
 
 
 /**
@@ -54,7 +54,7 @@ public class WorldCache
 		_arrowPassives = new HashMap<>();
 		_cuboids = new HashMap<>();
 		
-		this.blockLookup = new CommonBlockFetcher(new _DataFetcher());
+		this.blockLookup = new StatelessBlockFetcher(new _DataFetcher());
 	}
 
 	public IReadOnlyCuboidData getCuboid(CuboidAddress cuboidAddress)

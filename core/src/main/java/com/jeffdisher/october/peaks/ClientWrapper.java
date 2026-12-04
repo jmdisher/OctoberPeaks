@@ -196,7 +196,7 @@ public class ClientWrapper
 				}
 				
 				// We want to reserve 2 threads for the client:  the main and the cuboid mesh builder.
-				int maxThreadsForServer = Runtime.getRuntime().availableProcessors() - 2;
+				int maxThreadsForServer = 1;//Runtime.getRuntime().availableProcessors() - 2;
 				
 				_loader = new ResourceLoader(_localWorldDirectory
 						, worldGen
@@ -532,7 +532,7 @@ public class ClientWrapper
 		{
 			byte flags = _worldCache.getCuboid(stopBlock.getCuboidAddress()).getData7(AspectRegistry.FLAGS, stopBlock.getBlockAddress());
 			boolean existingState = EntitySubActionSetBlockLogicState.getCurrentBlockLogicState(solidBlockType, flags);
-			change = new EntitySubActionSetBlockLogicState(stopBlock, !existingState);
+			change = new EntitySubActionSetBlockLogicState<>(stopBlock, !existingState);
 			_resetBlockTarget(stopBlock, currentTimeMillis);
 		}
 		else if ((null != solidBlockType) && (_environment.items.getItemById("op.bed") == solidBlockType.item()) && _readyToInteractOneOff(stopBlock, currentTimeMillis))
