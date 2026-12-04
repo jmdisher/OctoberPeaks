@@ -520,6 +520,29 @@ public class SceneMeshHelpers
 		fireFaces.walkAllValues(walker, 0, 0, 0, Encoding.CUBOID_EDGE_SIZE);
 	}
 
+	/**
+	 * A helper to write a prism into the given builder based on the given parameters.
+	 * 
+	 * @param builder The builder where the vertices should be written.
+	 * @param uvBase The base of the texture to draw on the faces of the prism.
+	 * @param textureSize The size of the texture to draw on the faces.
+	 * @param auxUv The base of the AUX texture to draw on the faces of the prism.
+	 * @param auxTextureSize The size of the AUX texture to draw on the faces.
+	 * @param prism The prism to draw.
+	 * @param blockLightMultiplier The block light multiplier to apply to the prism.
+	 */
+	public static void buildPrism(BufferBuilder builder
+		, float[] uvBase
+		, float textureSize
+		, float[] auxUv
+		, float auxTextureSize
+		, Prism prism
+		, float blockLightMultiplier
+	)
+	{
+		_buildCube(builder, uvBase, textureSize, auxUv, auxTextureSize, prism, blockLightMultiplier);
+	}
+
 
 	private static void _preSeed(FaceBuilder faces
 			, Predicate<Short> shouldInclude

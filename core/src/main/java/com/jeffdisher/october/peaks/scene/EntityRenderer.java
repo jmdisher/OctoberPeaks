@@ -26,6 +26,7 @@ import com.jeffdisher.october.peaks.graphics.Program;
 import com.jeffdisher.october.peaks.graphics.SourceAttribute;
 import com.jeffdisher.october.peaks.graphics.VertexArray;
 import com.jeffdisher.october.peaks.textures.TextureHelpers;
+import com.jeffdisher.october.peaks.types.Prism;
 import com.jeffdisher.october.peaks.ui.Binding;
 import com.jeffdisher.october.peaks.utils.MiscPeaksHelpers;
 import com.jeffdisher.october.peaks.utils.WorldCache;
@@ -202,94 +203,31 @@ public class EntityRenderer
 	private static _EntityData _loadEntityResources(GL20 gl, Attribute aPosition, Attribute aNormal, Attribute aTexture0, FloatBuffer meshBuffer, EntityType type) throws IOException
 	{
 		String name = type.name().toUpperCase();
-		EntityVolume volume = type.volume();
-		float width = volume.width();
-		float height = volume.height();
 		
 		// We always require the texture.
+		_EntityData data;
 		FileHandle textureFile = Gdx.files.internal("entity_" + name + ".png");
-		Assert.assertTrue(textureFile.exists());
-		
-		// We either need a file for the entire entity mesh, or one split out into body parts.
-		VertexArray bodyBuffer;
-		_RiggingData headRig;
-		_RiggingData[] limbRigs;
-		
-		FileHandle riggingFile = Gdx.files.internal("entity_" + name + "_rigging.tablist");
-		if (riggingFile.exists())
+		if (textureFile.exists())
 		{
-			// There is a rigging definition so load that and then process referenced files.
-			List<Rigging.LimbRig> limbs = Rigging.loadFromTablistFile(riggingFile);
-			
-			meshBuffer.clear();
-			BufferBuilder builder = new BufferBuilder(meshBuffer
-				, aPosition
-				, aNormal
-				, aTexture0
-				, null
-				, null
-				, null
-			);
-			bodyBuffer = null;
-			headRig = null;
-			List<_RiggingData> otherRigs = new ArrayList<>();
-			for (Rigging.LimbRig limb : limbs)
+			// We expect to have a simple model or a rigging file.
+			int texture = TextureHelpers.loadHandleRGBA(gl, textureFile);
+			FileHandle riggingFile = Gdx.files.internal("entity_" + name + "_rigging.tablist");
+			if (riggingFile.exists())
 			{
-				FileHandle meshFile = Gdx.files.internal("entity_" + name + "_" + limb.name() + ".obj");
-				Assert.assertTrue(meshFile.exists());
-				
-				switch (limb.type())
-				{
-					case BODY:
-					{
-						Assert.assertTrue(null == bodyBuffer);
-						WavefrontReader.readFile(new _AdaptingVertexLoader(builder, null, width, height), meshFile.readString());
-						bodyBuffer = builder.finishOne().flush(gl);
-						break;
-					}
-					case PITCH:
-					{
-						Assert.assertTrue(null == headRig);
-						headRig = _loadRig(gl, builder, _RigType.PITCH, limb.base(), meshFile, width, height);
-						break;
-					}
-					case POSITIVE:
-					{
-						_RiggingData other = _loadRig(gl, builder, _RigType.POSITIVE, limb.base(), meshFile, width, height);
-						otherRigs.add(other);
-						break;
-					}
-					case NEGATIVE:
-					{
-						_RiggingData other = _loadRig(gl, builder, _RigType.NEGATIVE, limb.base(), meshFile, width, height);
-						otherRigs.add(other);
-						break;
-					}
-				}
+				// There is a rigging definition so load that and then process referenced files.
+				data = _loadRiggedModel(gl, aPosition, aNormal, aTexture0, meshBuffer, type, texture, riggingFile);
 			}
-			
-			limbRigs = otherRigs.toArray((int size) -> new _RiggingData[size]);
+			else
+			{
+				data = _loadSingleModel(gl, aPosition, aNormal, aTexture0, meshBuffer, type, texture);
+			}
 		}
 		else
 		{
-			FileHandle meshFile = Gdx.files.internal("entity_" + name + ".obj");
-			String rawMesh = meshFile.readString();
-			BufferBuilder builder = new BufferBuilder(meshBuffer
-				, aPosition
-				, aNormal
-				, aTexture0
-				, null
-				, null
-				, null
-			);
-			WavefrontReader.readFile(new _AdaptingVertexLoader(builder, null, width, height), rawMesh);
-			bodyBuffer = builder.finishOne().flush(gl);
-			headRig = null;
-			limbRigs = new _RiggingData[0];
+			// This wasn't found so we should load a default prism.
+			data = _loadMissingModel(gl, aPosition, aNormal, aTexture0, meshBuffer, type);
 		}
 		
-		int texture = TextureHelpers.loadHandleRGBA(gl, textureFile);
-		_EntityData data = new _EntityData(bodyBuffer, texture, headRig, limbRigs);
 		return data;
 	}
 
@@ -400,6 +338,138 @@ public class EntityRenderer
 			model.uploadAsUniform(_gl, _resources._uModelMatrix);
 			limb.vertices.drawAllTriangles(_gl);
 		}
+	}
+
+	private static _EntityData _loadRiggedModel(GL20 gl, Attribute aPosition, Attribute aNormal, Attribute aTexture0, FloatBuffer meshBuffer, EntityType type, int texture, FileHandle riggingFile) throws IOException
+	{
+		String name = type.name().toUpperCase();
+		EntityVolume volume = type.volume();
+		float width = volume.width();
+		float height = volume.height();
+		
+		List<Rigging.LimbRig> limbs = Rigging.loadFromTablistFile(riggingFile);
+		
+		meshBuffer.clear();
+		BufferBuilder builder = new BufferBuilder(meshBuffer
+			, aPosition
+			, aNormal
+			, aTexture0
+			, null
+			, null
+			, null
+		);
+		VertexArray bodyBuffer = null;
+		_RiggingData headRig = null;
+		List<_RiggingData> otherRigs = new ArrayList<>();
+		for (Rigging.LimbRig limb : limbs)
+		{
+			FileHandle meshFile = Gdx.files.internal("entity_" + name + "_" + limb.name() + ".obj");
+			Assert.assertTrue(meshFile.exists());
+			
+			switch (limb.type())
+			{
+				case BODY:
+				{
+					Assert.assertTrue(null == bodyBuffer);
+					WavefrontReader.readFile(new _AdaptingVertexLoader(builder, null, width, height), meshFile.readString());
+					bodyBuffer = builder.finishOne().flush(gl);
+					break;
+				}
+				case PITCH:
+				{
+					Assert.assertTrue(null == headRig);
+					headRig = _loadRig(gl, builder, _RigType.PITCH, limb.base(), meshFile, width, height);
+					break;
+				}
+				case POSITIVE:
+				{
+					_RiggingData other = _loadRig(gl, builder, _RigType.POSITIVE, limb.base(), meshFile, width, height);
+					otherRigs.add(other);
+					break;
+				}
+				case NEGATIVE:
+				{
+					_RiggingData other = _loadRig(gl, builder, _RigType.NEGATIVE, limb.base(), meshFile, width, height);
+					otherRigs.add(other);
+					break;
+				}
+			}
+		}
+		
+		_RiggingData[] limbRigs = otherRigs.toArray((int size) -> new _RiggingData[size]);
+		return new _EntityData(bodyBuffer, texture, headRig, limbRigs);
+	}
+
+	private static _EntityData _loadSingleModel(GL20 gl, Attribute aPosition, Attribute aNormal, Attribute aTexture0, FloatBuffer meshBuffer, EntityType type, int texture)
+	{
+		String name = type.name().toUpperCase();
+		EntityVolume volume = type.volume();
+		float width = volume.width();
+		float height = volume.height();
+		
+		FileHandle meshFile = Gdx.files.internal("entity_" + name + ".obj");
+		String rawMesh = meshFile.readString();
+		BufferBuilder builder = new BufferBuilder(meshBuffer
+			, aPosition
+			, aNormal
+			, aTexture0
+			, null
+			, null
+			, null
+		);
+		WavefrontReader.readFile(new _AdaptingVertexLoader(builder, null, width, height), rawMesh);
+		VertexArray bodyBuffer = builder.finishOne().flush(gl);
+		_RiggingData headRig = null;
+		_RiggingData[] limbRigs = new _RiggingData[0];
+		return new _EntityData(bodyBuffer, texture, headRig, limbRigs);
+	}
+
+	private static _EntityData _loadMissingModel(GL20 gl, Attribute aPosition, Attribute aNormal, Attribute aTexture0, FloatBuffer meshBuffer, EntityType type) throws IOException
+	{
+		FileHandle defaultTexture = Gdx.files.internal("missing_texture.png");
+		Assert.assertTrue(defaultTexture.exists());
+		int texture = TextureHelpers.loadHandleRGBA(gl, defaultTexture);
+		
+		meshBuffer.clear();
+		BufferBuilder builder = new BufferBuilder(meshBuffer
+			, aPosition
+			, aNormal
+			, aTexture0
+			, null
+			, null
+			, null
+		);
+		
+		// Unknown texture is the full texture on each face.
+		float[] uvBase = new float[] { 0.0f, 0.0f };
+		float textureSize = 1.0f;
+		
+		// We ignore AUX.
+		float[] auxUv = new float[] { 0.0f, 0.0f };
+		float auxTextureSize = 1.0f;
+		
+		// We are expecting to load the prism at 0,0,0 and into the positive directions based on volume.
+		EntityVolume volume = type.volume();
+		float width = volume.width();
+		float height = volume.height();
+		Prism prism = new Prism(0.0f
+			, 0.0f
+			, 0.0f
+			, width
+			, width
+			, height
+		);
+		
+		// We ignore block light.
+		float blockLightMultiplier = 0.0f;
+		
+		// Draw using the common prism builder.
+		SceneMeshHelpers.buildPrism(builder, uvBase, textureSize, auxUv, auxTextureSize, prism, blockLightMultiplier);
+		
+		VertexArray bodyBuffer = builder.finishOne().flush(gl);
+		_RiggingData headRig = null;
+		_RiggingData[] limbRigs = new _RiggingData[0];
+		return new _EntityData(bodyBuffer, texture, headRig, limbRigs);
 	}
 
 
